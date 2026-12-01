@@ -42,7 +42,8 @@ class _MenuScreenState extends State<MenuScreen> {
   bool _carregandoLogout = false;
   bool _atualizandoSerie = false;
 
-  bool _exibirAreaProfessor = false;  // NOVO: Controla o botão Área do Professor
+  bool _exibirProvaOficial = false; // Controla a visibilidade do botão Prova Oficial
+  bool _exibirAreaProfessor = false; // Controla o botão Área do Professor
   bool _verificandoPermissoes = true;
 
   static const List<String> _seriesEscolares = [
@@ -59,17 +60,15 @@ class _MenuScreenState extends State<MenuScreen> {
     'Pós-graduado',
   ];
 
-
-
   @override
-void initState() {
-  super.initState();
-  _carregarPreferencias();
-  _verificarAvisoAntiCheat();
-_verificarPermissoesEProvas(); // <--- Adicionada a chamada da nova função aqui
-}
+  void initState() {
+    super.initState();
+    _carregarPreferencias();
+    _verificarAvisoAntiCheat();
+    _verificarPermissoesEProvas();
+  }
 
-Future<void> _verificarPermissoesEProvas() async {
+  Future<void> _verificarPermissoesEProvas() async {
     try {
       final supabase = Supabase.instance.client;
 
@@ -114,151 +113,151 @@ Future<void> _verificarPermissoesEProvas() async {
     }
   }
 
-Future<void> _confirmarExclusaoConta() async {
-  final confirmarController = TextEditingController();
+  Future<void> _confirmarExclusaoConta() async {
+    final confirmarController = TextEditingController();
 
-  final confirmou = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('Excluir conta'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Esta ação excluirá sua conta, seu perfil, sua pontuação e seu progresso no aplicativo. '
-              'Essa ação não poderá ser desfeita.\n\n'
-              'Para confirmar, digite EXCLUIR abaixo:',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: confirmarController,
-              decoration: const InputDecoration(
-                labelText: 'Digite EXCLUIR',
-                border: OutlineInputBorder(),
+    final confirmou = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Excluir conta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Esta ação excluirá sua conta, seu perfil, sua pontuação e seu progresso no aplicativo. '
+                'Essa ação não poderá ser desfeita.\n\n'
+                'Para confirmar, digite EXCLUIR abaixo:',
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirmarController,
+                decoration: const InputDecoration(
+                  labelText: 'Digite EXCLUIR',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                final texto = confirmarController.text.trim();
+
+                if (texto != 'EXCLUIR') {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Digite EXCLUIR para confirmar.'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.of(context).pop(true);
+              },
+              child: const Text('Excluir conta'),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(false);
-            },
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              final texto = confirmarController.text.trim();
+        );
+      },
+    );
 
-              if (texto != 'EXCLUIR') {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Digite EXCLUIR para confirmar.'),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-                return;
-              }
+    confirmarController.dispose();
 
-              Navigator.of(context).pop(true);
-            },
-            child: const Text('Excluir conta'),
-          ),
-        ],
-      );
-    },
-  );
-
-  confirmarController.dispose();
-
-  if (confirmou != true) return;
-
-  if (!mounted) return;
-
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) {
-      return const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Expanded(
-              child: Text('Excluindo conta...'),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-
-  try {
-    await _authService.excluirContaAtual();
+    if (confirmou != true) return;
 
     if (!mounted) return;
 
-    Navigator.of(context).pop();
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
-      (route) => false,
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) {
+        return const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Expanded(
+                child: Text('Excluindo conta...'),
+              ),
+            ],
+          ),
+        );
+      },
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Conta excluída com sucesso.'),
-        backgroundColor: Colors.green,
-      ),
-    );
-  } catch (e) {
-    if (!mounted) return;
+    try {
+      await _authService.excluirContaAtual();
 
-    Navigator.of(context).pop();
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Erro ao excluir conta: $e'),
-        backgroundColor: Colors.redAccent,
-      ),
-    );
+      Navigator.of(context).pop();
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(),
+        ),
+        (route) => false,
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Conta excluída com sucesso.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      Navigator.of(context).pop();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro ao excluir conta: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
-}
 
   Future<void> _verificarAvisoAntiCheat() async {
-  final prefs = await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
 
-  final antiCheatAcionado = prefs.getBool('anti_cheat_acionado') ?? false;
+    final antiCheatAcionado = prefs.getBool('anti_cheat_acionado') ?? false;
 
-  if (!antiCheatAcionado) return;
+    if (!antiCheatAcionado) return;
 
-  await prefs.remove('anti_cheat_acionado');
+    await prefs.remove('anti_cheat_acionado');
 
-  if (!mounted) return;
-
-  WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'A rodada foi encerrada porque o anti-cheat foi acionado.',
-        ),
-        backgroundColor: Colors.redAccent,
-      ),
-    );
-  });
-}
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
 
-void _mostrarDialogAlterarApelido() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A rodada foi encerrada porque o anti-cheat foi acionado.',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    });
+  }
+
+  void _mostrarDialogAlterarApelido() {
     final controller = TextEditingController(text: _apelidoAtual);
 
     showDialog(
@@ -297,11 +296,10 @@ void _mostrarDialogAlterarApelido() {
   Future<void> _alterarApelido(String novoApelido) async {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      
+
       if (userId != null) {
-        // ATENÇÃO: Ajuste 'perfis' para o nome correto da sua tabela no Supabase
         await Supabase.instance.client
-            .from('perfis') 
+            .from('perfis')
             .update({'nome_completo': novoApelido})
             .eq('id', userId);
 
@@ -347,11 +345,8 @@ void _mostrarDialogAlterarApelido() {
     final nivel = perfil?['nivel_atual']?.toString();
     final titulo = perfil?['titulo_atual']?.toString();
 
-    // Captura o apelido ou nome do banco de dados, e o e-mail da sessão atual
-  final apelido = perfil?['nome_completo']?.toString() ?? 'Usuário';
-  final email = Supabase.instance.client.auth.currentUser?.email;
-
-// Captura a pontuação (ajuste a chave 'pontuacao' conforme o nome da coluna no seu banco de dados)
+    final apelido = perfil?['nome_completo']?.toString() ?? 'Usuário';
+    final email = Supabase.instance.client.auth.currentUser?.email;
     final pontos = perfil?['pontuacao']?.toString() ?? '0';
 
     themeNotifier.value = temaEscuro ? ThemeMode.dark : ThemeMode.light;
@@ -540,7 +535,7 @@ void _mostrarDialogAlterarApelido() {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-  initialValue: serieSelecionada,
+                    initialValue: serieSelecionada,
                     isExpanded: true,
                     decoration: InputDecoration(
                       filled: true,
@@ -671,160 +666,159 @@ void _mostrarDialogAlterarApelido() {
     }
   }
 
-Widget _botaoPerfil() {
-  return PopupMenuButton<int>(
-    tooltip: 'Menu do perfil',
-     constraints: const BoxConstraints(
-      minWidth: 260,
-      maxWidth: 300,
-    ),
-  child: CircleAvatar(
-    radius: 24,
-    backgroundColor: Colors.blue.shade100,
-    backgroundImage: _imagemPerfil(),
-    child: _imagemPerfil() == null
-        ? const Icon(
-            Icons.person,
-            color: Colors.blue,
-          )
-        : null,
-  ),
-    onSelected: (value) {
-      switch (value) {
-        case 1:
-          _alternarTema();
-          break;
+  Widget _botaoPerfil() {
+    return PopupMenuButton<int>(
+      tooltip: 'Menu do perfil',
+      constraints: const BoxConstraints(
+        minWidth: 260,
+        maxWidth: 300,
+      ),
+      child: CircleAvatar(
+        radius: 24,
+        backgroundColor: Colors.blue.shade100,
+        backgroundImage: _imagemPerfil(),
+        child: _imagemPerfil() == null
+            ? const Icon(
+                Icons.person,
+                color: Colors.blue,
+              )
+            : null,
+      ),
+      onSelected: (value) {
+        switch (value) {
+          case 1:
+            _alternarTema();
+            break;
 
-        case 2:
-        _mostrarDialogAlterarSerie();
-  break;
+          case 2:
+            _mostrarDialogAlterarSerie();
+            break;
 
-        case 3:
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const PlacarScreen(),
-            ),
-          );
-          break;
+          case 3:
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const PlacarScreen(),
+              ),
+            );
+            break;
 
-        case 4:
-          // Abre a página de regras e suporte
-          final url = Uri.parse('https://garavro.github.io/quiz_estudo/Central-De-Ajuda-E-Regras#suporte');
-          launchUrl(url, mode: LaunchMode.externalApplication);
-          break;
-        case 5:
-  _sair();
-  break;	
+          case 4:
+            final url = Uri.parse(
+                'https://garavro.github.io/quiz_estudo/Central-De-Ajuda-E-Regras#suporte');
+            launchUrl(url, mode: LaunchMode.externalApplication);
+            break;
 
-        case 6:
-          _confirmarExclusaoConta();
-          break;
+          case 5:
+            _sair();
+            break;
 
-	case 7:
-	_mostrarOpcoesFoto();
-          break;  
+          case 6:
+            _confirmarExclusaoConta();
+            break;
 
-      }
-    },
-   itemBuilder: (context) => <PopupMenuEntry<int>>[
-      // Cabeçalho com Apelido Editável e E-mail
-      PopupMenuItem<int>(
-        enabled: false, 
-        child: SizedBox(
-          width: 240,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _apelidoAtual ?? 'Apelido',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+          case 7:
+            _mostrarOpcoesFoto();
+            break;
+        }
+      },
+      itemBuilder: (context) => <PopupMenuEntry<int>>[
+        // Cabeçalho com Apelido Editável e E-mail
+        PopupMenuItem<int>(
+          enabled: false,
+          child: SizedBox(
+            width: 240,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _apelidoAtual ?? 'Apelido',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 18, color: Colors.blueAccent),
-                    tooltip: 'Alterar apelido',
-                    onPressed: () {
-                      Navigator.pop(context); // Fecha o menu popup
-                      _mostrarDialogAlterarApelido();
-                    },
-                  ),
-                ],
-              ),
-              Text(
-                _emailAtual ?? 'email@cadastrado.com',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
+                    IconButton(
+                      icon: const Icon(Icons.edit, size: 18, color: Colors.blueAccent),
+                      tooltip: 'Alterar apelido',
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _mostrarDialogAlterarApelido();
+                      },
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Divider(height: 1),
-            ],
+                Text(
+                  _emailAtual ?? 'email@cadastrado.com',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Divider(height: 1),
+              ],
+            ),
           ),
         ),
-      ),
 
-      _itemMenu(
-        valor: 1,
-        icone: Icons.brightness_6_outlined,
-        texto: 'Tema',
-      ),
+        _itemMenu(
+          valor: 1,
+          icone: Icons.brightness_6_outlined,
+          texto: 'Tema',
+        ),
 
-      _itemMenu(
-        valor: 2,
-        icone: Icons.school,
-        texto: 'Ano escolar',
-      ),
+        _itemMenu(
+          valor: 2,
+          icone: Icons.school,
+          texto: 'Ano escolar',
+        ),
 
-      // Exibindo a pontuação junto ao texto do Placar
-      _itemMenu(
-        valor: 3,
-        icone: Icons.emoji_events,
-        texto: 'Placar',
-      ),
+        _itemMenu(
+          valor: 3,
+          icone: Icons.emoji_events,
+          texto: 'Placar',
+        ),
 
-      _itemMenu(
-        valor: 4,
-        icone: Icons.help_outline,
-        texto: 'Ajuda',
-      ),
+        _itemMenu(
+          valor: 4,
+          icone: Icons.help_outline,
+          texto: 'Ajuda',
+        ),
 
-      const PopupMenuDivider(),
+        const PopupMenuDivider(),
 
-      _itemMenu(
-        valor: 5,
-        icone: Icons.logout,
-        texto: 'Sair',
-        cor: Colors.red,
-      ),
+        _itemMenu(
+          valor: 5,
+          icone: Icons.logout,
+          texto: 'Sair',
+          cor: Colors.red,
+        ),
 
-      const PopupMenuDivider(),
+        const PopupMenuDivider(),
 
-      _itemMenu(
-        valor: 6,
-        icone: Icons.delete_forever,
-        texto: 'Excluir minha conta',
-        cor: Colors.red,
-      ),
+        _itemMenu(
+          valor: 6,
+          icone: Icons.delete_forever,
+          texto: 'Excluir minha conta',
+          cor: Colors.red,
+        ),
 
-      _itemMenu(
-        valor: 7,
-        icone: Icons.photo,
-        texto: 'Alterar foto',
-        cor: Colors.blueAccent,
-      ),
-    ],
-  );
-}
+        _itemMenu(
+          valor: 7,
+          icone: Icons.photo,
+          texto: 'Alterar foto',
+          cor: Colors.blueAccent,
+        ),
+      ],
+    );
+  }
 
   Widget _infoAluno() {
     final nivelTexto = _nivelAtual == null
@@ -845,53 +839,52 @@ Widget _botaoPerfil() {
         ),
         const SizedBox(height: 4),
         Text(
-         ' $tituloTexto',
-         style: const TextStyle(
+          ' $tituloTexto',
+          style: const TextStyle(
             fontSize: 14,
             color: Colors.grey,
-         ),
-       ),
+          ),
+        ),
       ],
     );
   }
 
-PopupMenuItem<int> _itemMenu({
-  required int valor,
-  required IconData icone,
-  required String texto,
-  Color? cor,
-}) {
-  return PopupMenuItem<int>(
-    value: valor,
-    child: SizedBox(
-      width: 240,
-      child: Row(
-        children: [
-          Icon(
-            icone,
-            size: 20,
-            color: cor,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: cor,
-                fontWeight: cor == null ? FontWeight.normal : FontWeight.bold,
+  PopupMenuItem<int> _itemMenu({
+    required int valor,
+    required IconData icone,
+    required String texto,
+    Color? cor,
+  }) {
+    return PopupMenuItem<int>(
+      value: valor,
+      child: SizedBox(
+        width: 240,
+        child: Row(
+          children: [
+            Icon(
+              icone,
+              size: 20,
+              color: cor,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cor,
+                  fontWeight: cor == null ? FontWeight.normal : FontWeight.bold,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-Widget _anuncioPlayStore(BuildContext context) {
-    // Se não estiver na Web, não mostra o anúncio. Fica invisível.
+  Widget _anuncioPlayStore(BuildContext context) {
     if (!kIsWeb) return const SizedBox.shrink();
 
     return Container(
@@ -927,7 +920,7 @@ Widget _anuncioPlayStore(BuildContext context) {
               ),
               onPressed: () {
                 final url = Uri.parse(
-                  'https://play.google.com/store/apps/details?id=br.com.quizestudo.app&pcampaignid=web_share'
+                  'https://play.google.com/store/apps/details?id=br.com.quizestudo.app&pcampaignid=web_share',
                 );
                 launchUrl(url, mode: LaunchMode.externalApplication);
               },
@@ -940,13 +933,9 @@ Widget _anuncioPlayStore(BuildContext context) {
     );
   }
 
-Widget _conteudoCentral(BuildContext context) {
-  // A largura base é 260. Se a tela for maior que 600px (tablet/web), o botão ocupa 
-    // até 40% da largura da tela, mas nunca passa de 500px para não ficar bizarro.
+  Widget _conteudoCentral(BuildContext context) {
     final larguraTela = MediaQuery.of(context).size.width;
     final larguraBotao = larguraTela > 600 ? (larguraTela * 0.4).clamp(300.0, 500.0) : 260.0;
-    
-    // Calcula o espaço disponível na tela
     final alturaTela = MediaQuery.of(context).size.height;
 
     return Center(
@@ -958,18 +947,15 @@ Widget _conteudoCentral(BuildContext context) {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // LOGOTIPO DINÂMICO
-            // A imagem agora tentará ocupar até 40% da altura da tela (se houver espaço)
-            // mas nunca ficará maior que 350 pixels nem menor que 150 pixels.
             ConstrainedBox(
-              constraints: BoxConstraints(
+              constraints: const BoxConstraints(
                 minHeight: 150,
                 maxHeight: 350,
               ),
               child: Image.asset(
                 'assets/titulo.png',
-                height: alturaTela * 0.4, 
-                fit: BoxFit.contain, // contain garante que não corta as bordas da logo
+                height: alturaTela * 0.4,
+                fit: BoxFit.contain,
                 errorBuilder: (_, error, stackTrace) {
                   return Icon(
                     Icons.school_rounded,
@@ -980,10 +966,10 @@ Widget _conteudoCentral(BuildContext context) {
               ),
             ),
             const SizedBox(height: 20),
-            
+
             _infoAluno(),
-            const SizedBox(height: 40), // Reduzi um pouco o espaçamento para a logo respirar mais
-            
+            const SizedBox(height: 40),
+
             // 1. BOTÃO JOGAR
             AppButton(
               texto: 'JOGAR',
@@ -994,25 +980,26 @@ Widget _conteudoCentral(BuildContext context) {
               onPressed: _jogar,
             ),
             const SizedBox(height: 20),
-            
-           // 2. BOTÃO PROVA OFICIAL
-            AppButton(
-              texto: 'PROVA OFICIAL',
-              largura: larguraBotao,
-              altura: 62,
-              icone: Icons.assignment_rounded,
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const ProvaOficialLoginScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 20),
-            
-            
+
+            // 2. BOTÃO PROVA OFICIAL (oculto)
+            if (_exibirProvaOficial) ...[
+              AppButton(
+                texto: 'PROVA OFICIAL',
+                largura: larguraBotao,
+                altura: 62,
+                icone: Icons.assignment_rounded,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ProvaOficialLoginScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+            ],
+
             // 3. BOTÃO PLACAR
             AppButton(
               texto: 'PLACAR',
@@ -1029,19 +1016,19 @@ Widget _conteudoCentral(BuildContext context) {
               },
             ),
             const SizedBox(height: 20),
-            
+
             // 4. BOTÃO ÁREA DO PROFESSOR
             if (_exibirAreaProfessor) ...[
               AppButton(
                 texto: 'ÁREA DO PROFESSOR',
                 largura: larguraBotao,
                 altura: 62,
-                icone: Icons.admin_panel_settings, 
+                icone: Icons.admin_panel_settings,
                 onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const ProfessorLoginScreen(), 
+                      builder: (_) => const ProfessorLoginScreen(),
                     ),
                   );
                 },
@@ -1052,6 +1039,7 @@ Widget _conteudoCentral(BuildContext context) {
       ),
     );
   }
+
   Widget _overlayCarregando() {
     if (!_carregandoLogout && !_atualizandoSerie) {
       return const SizedBox.shrink();
@@ -1100,14 +1088,14 @@ Widget _conteudoCentral(BuildContext context) {
         children: [
           // 1. O Anúncio da Play Store aparece sempre no topo da coluna (se for web)
           _anuncioPlayStore(context),
-          
+
           // 2. O resto da aplicação preenche o espaço restante
           Expanded(
             child: Stack(
               children: [
                 _conteudoCentral(context),
                 Positioned(
-                  top: 24, // Ajustado um pouco para cima para compensar o banner
+                  top: 24,
                   right: 20,
                   child: _botaoPerfil(),
                 ),
@@ -1120,3 +1108,4 @@ Widget _conteudoCentral(BuildContext context) {
     );
   }
 }
+```[cite: 25]
