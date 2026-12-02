@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb; // <--- ADICIONE ESTA LINHA
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'admin_dashboard_screen.dart';
 import 'prova_oficial_login_screen.dart';
 import 'prova_lobby_screen.dart';
@@ -42,7 +42,7 @@ class _MenuScreenState extends State<MenuScreen> {
   bool _carregandoLogout = false;
   bool _atualizandoSerie = false;
 
-  bool _exibirProvaOficial = false; // Controla a visibilidade do botão Prova Oficial
+  bool _exibirProvaOficial = false; // Controlado pelo banco de dados
   bool _exibirAreaProfessor = false; // Controla o botão Área do Professor
   bool _verificandoPermissoes = true;
 
@@ -69,17 +69,33 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Future<void> _verificarPermissoesEProvas() async {
-    try {
-      final supabase = Supabase.instance.client;
+    final supabase = Supabase.instance.client;
+    bool mostrarProvaOficial = false;
+    bool eProfessorOuAdmin = false;
 
-      // Verifica se o email do usuário logado é de um Professor ou Admin
-      bool eProfessorOuAdmin = false;
+    // 1. Consulta o interruptor do botão "Prova Oficial" (isolado)
+    try {
+      final configProva = await supabase
+          .from('configuracoes_app')
+          .select('ativo')
+          .eq('chave', 'exibir_prova_oficial')
+          .maybeSingle();
+
+      final valorBrutoAtivo = configProva?['ativo'];
+      mostrarProvaOficial = valorBrutoAtivo == true ||
+          valorBrutoAtivo?.toString().toLowerCase() == 'true';
+    } catch (e) {
+      debugPrint('Erro ao consultar configuracoes_app: $e');
+      mostrarProvaOficial = false;
+    }
+
+    // 2. Verifica se o usuário logado é Professor ou Admin (isolado)
+    try {
       final user = supabase.auth.currentUser;
 
       if (user != null && user.email != null) {
         final emailLogado = user.email!.toLowerCase();
 
-        // Procura na tabela de professores
         final prof = await supabase
             .from('professores_aplicadores')
             .select('id')
@@ -89,27 +105,26 @@ class _MenuScreenState extends State<MenuScreen> {
         if (prof != null) {
           eProfessorOuAdmin = true;
         } else {
-          // Se não é professor, verifica se é admin (coordenador)
           final admin = await supabase
               .from('admins')
-              .select('id')
+              .select('user_id')
               .eq('user_id', user.id)
               .maybeSingle();
 
           if (admin != null) eProfessorOuAdmin = true;
         }
       }
-
-      if (mounted) {
-        setState(() {
-          _exibirAreaProfessor = eProfessorOuAdmin;
-          _verificandoPermissoes = false;
-        });
-      }
     } catch (e) {
-      if (mounted) {
-        setState(() => _verificandoPermissoes = false);
-      }
+      debugPrint('Erro ao verificar permissões de professor/admin: $e');
+      eProfessorOuAdmin = false;
+    }
+
+    if (mounted) {
+      setState(() {
+        _exibirProvaOficial = mostrarProvaOficial;
+        _exibirAreaProfessor = eProfessorOuAdmin;
+        _verificandoPermissoes = false;
+      });
     }
   }
 
@@ -981,7 +996,7 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
             const SizedBox(height: 20),
 
-            // 2. BOTÃO PROVA OFICIAL (oculto)
+            // 2. BOTÃO PROVA OFICIAL (liga/desliga pelo Supabase)
             if (_exibirProvaOficial) ...[
               AppButton(
                 texto: 'PROVA OFICIAL',
@@ -1108,4 +1123,3 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 }
-```[cite: 25]
