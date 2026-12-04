@@ -10,7 +10,7 @@
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4 font-sans">
     
-    <div class="max-w-xl w-full bg-white p-8 rounded-xl shadow-lg border border-gray-200">
+    <div class="max-w-2xl w-full bg-white p-8 rounded-xl shadow-lg border border-gray-200">
         <div class="text-center mb-8">
             <h1 class="text-2xl font-bold text-gray-800">Central de Cadastros Oficiais</h1>
             <p class="text-gray-500 text-sm mt-1">Sistema Restrito</p>
@@ -44,6 +44,26 @@
                 </select>
             </div>
 
+            <!-- PAINEL DE RELAÇÃO ANO ESCOLAR -> NÍVEL -->
+            <div id="painelMapeamentoNiveis" class="mb-6 border border-indigo-200 bg-indigo-50/60 rounded-lg overflow-hidden">
+                <button type="button" onclick="alternarPainelMapeamento()" class="w-full px-4 py-3 flex items-center justify-between text-left font-bold text-sm text-indigo-900 hover:bg-indigo-100/70 transition">
+                    <span>⚙️ Configurar Relação: Ano Escolar → Nível no Banco</span>
+                    <span id="setaMapeamento" class="text-xs font-semibold text-indigo-600">Mostrar ▼</span>
+                </button>
+                <div id="conteudoMapeamento" class="hidden p-4 bg-white border-t border-indigo-100 space-y-3">
+                    <p class="text-xs text-gray-600">
+                        Defina qual <code>nivel</code> será gravado automaticamente no Supabase para cada <code>ano_escolar</code> informado na planilha:
+                    </p>
+                    <div id="listaRelacoesAnoNivel" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                    <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <span id="statusMapeamento" class="text-xs text-green-700 font-semibold"></span>
+                        <button type="button" onclick="restaurarMapeamentoPadrao()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline">
+                            Restaurar padrão
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- BOTÃO DE DOWNLOAD DA PLANILHA MODELO -->
             <div class="mb-6">
                 <button type="button" id="btnBaixarModelo" onclick="baixarPlanilhaModelo()" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-bold py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2 text-sm">
@@ -51,7 +71,7 @@
                 </button>
                 <div id="avisoDocumento" class="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 space-y-1">
                     <p><strong>Coluna <code>documento</code>:</strong> informe um CPF válido do aluno; caso não possua CPF, preencha com um <strong>e-mail acadêmico</strong> válido.</p>
-                    <p><strong>Coluna <code>nivel</code>:</strong> preencha com apenas um nível por aluno (<code>nivel_1</code>, <code>nivel_2</code>, <code>nivel_3</code> ou <code>nivel_4</code>). Apague a linha de exemplo antes de enviar.</p>
+                    <p><strong>Coluna <code>ano_escolar</code>:</strong> informe o ano do aluno (ex.: <code>6º ano do Ensino Fundamental</code> ou <code>1º ano do Ensino Médio</code>). O sistema converte automaticamente para o <code>nivel</code> configurado acima. Apague a linha de exemplo antes de enviar.</p>
                 </div>
             </div>
 
@@ -61,7 +81,7 @@
                     <svg class="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     <span class="text-blue-600 font-semibold" id="fileName">Clique para selecionar a Planilha CSV</span>
                     <span class="text-gray-500 text-xs mt-2 font-bold" id="dicaColunas">
-                        Colunas: nome, data_nascimento, documento, rede, municipio, escola, nivel, turma, turno
+                        Colunas: nome, data_nascimento, documento, rede, municipio, escola, ano_escolar, turma, turno
                     </span>
                 </label>
             </div>
@@ -87,6 +107,181 @@
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qa2tzdGlid2lmaGJwbGFramZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDMwODcxMDAsImV4cCI6MjA1ODY2MzEwMH0.lbLt4r03I4-kxQ0aNb9BFPDOnu9XIbay0zApus2Wrsw';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+        // ==========================================
+        // RELAÇÃO ANO ESCOLAR -> NÍVEL
+        // ==========================================
+        const CHAVE_STORAGE_MAPEAMENTO = 'olimpiada_mapeamento_ano_nivel_v1';
+
+        const ANOS_ESCOLARES_OFICIAIS = [
+            '4º ano do Ensino Fundamental',
+            '5º ano do Ensino Fundamental',
+            '6º ano do Ensino Fundamental',
+            '7º ano do Ensino Fundamental',
+            '8º ano do Ensino Fundamental',
+            '9º ano do Ensino Fundamental',
+            '1º ano do Ensino Médio',
+            '2º ano do Ensino Médio',
+            '3º ano do Ensino Médio'
+        ];
+
+        const NIVEIS_DISPONIVEIS = [
+            { valor: 'nivel_1', rotulo: 'Nível 1 (nivel_1)' },
+            { valor: 'nivel_2', rotulo: 'Nível 2 (nivel_2)' },
+            { valor: 'nivel_3', rotulo: 'Nível 3 (nivel_3)' },
+            { valor: 'nivel_4', rotulo: 'Nível 4 (nivel_4)' }
+        ];
+
+        const MAPEAMENTO_PADRAO = {
+            '4º ano do Ensino Fundamental': 'nivel_1',
+            '5º ano do Ensino Fundamental': 'nivel_1',
+            '6º ano do Ensino Fundamental': 'nivel_2',
+            '7º ano do Ensino Fundamental': 'nivel_2',
+            '8º ano do Ensino Fundamental': 'nivel_3',
+            '9º ano do Ensino Fundamental': 'nivel_3',
+            '1º ano do Ensino Médio': 'nivel_4',
+            '2º ano do Ensino Médio': 'nivel_4',
+            '3º ano do Ensino Médio': 'nivel_4'
+        };
+
+        let mapeamentoAtual = carregarMapeamentoSalvo();
+
+        function carregarMapeamentoSalvo() {
+            try {
+                const salvo = localStorage.getItem(CHAVE_STORAGE_MAPEAMENTO);
+                if (salvo) {
+                    const parsed = JSON.parse(salvo);
+                    return { ...MAPEAMENTO_PADRAO, ...parsed };
+                }
+            } catch (_) {}
+            return { ...MAPEAMENTO_PADRAO };
+        }
+
+        function salvarMapeamento() {
+            try {
+                localStorage.setItem(CHAVE_STORAGE_MAPEAMENTO, JSON.stringify(mapeamentoAtual));
+                const status = document.getElementById('statusMapeamento');
+                status.textContent = '✓ Relação salva automaticamente';
+                setTimeout(() => { status.textContent = ''; }, 2500);
+            } catch (_) {}
+        }
+
+        function renderizarPainelMapeamento() {
+            const container = document.getElementById('listaRelacoesAnoNivel');
+            container.innerHTML = '';
+
+            ANOS_ESCOLARES_OFICIAIS.forEach((ano) => {
+                const nivelSelecionado = mapeamentoAtual[ano] || MAPEAMENTO_PADRAO[ano];
+
+                const card = document.createElement('div');
+                card.className = 'flex items-center justify-between gap-2 p-2.5 bg-gray-50 border border-gray-200 rounded-lg';
+
+                const label = document.createElement('span');
+                label.className = 'text-xs font-semibold text-gray-800';
+                label.textContent = ano;
+
+                const select = document.createElement('select');
+                select.className = 'text-xs font-bold p-1.5 border border-gray-300 rounded bg-white text-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+                select.dataset.ano = ano;
+
+                NIVEIS_DISPONIVEIS.forEach((n) => {
+                    const opt = document.createElement('option');
+                    opt.value = n.valor;
+                    opt.textContent = n.rotulo;
+                    if (n.valor === nivelSelecionado) opt.selected = true;
+                    select.appendChild(opt);
+                });
+
+                select.addEventListener('change', (e) => {
+                    mapeamentoAtual[ano] = e.target.value;
+                    salvarMapeamento();
+                });
+
+                card.appendChild(label);
+                card.appendChild(select);
+                container.appendChild(card);
+            });
+        }
+
+        function alternarPainelMapeamento() {
+            const conteudo = document.getElementById('conteudoMapeamento');
+            const seta = document.getElementById('setaMapeamento');
+            const oculto = conteudo.classList.contains('hidden');
+
+            if (oculto) {
+                conteudo.classList.remove('hidden');
+                seta.textContent = 'Ocultar ▲';
+            } else {
+                conteudo.classList.add('hidden');
+                seta.textContent = 'Mostrar ▼';
+            }
+        }
+
+        function restaurarMapeamentoPadrao() {
+            mapeamentoAtual = { ...MAPEAMENTO_PADRAO };
+            salvarMapeamento();
+            renderizarPainelMapeamento();
+        }
+
+        function normalizarTexto(texto) {
+            return texto
+                .toString()
+                .trim()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[º°ª]/g, '')
+                .replace(/\s+/g, ' ');
+        }
+
+        function resolverAnoEscolarENivel(rawAno) {
+            const original = (rawAno || '').toString().trim();
+            if (!original) {
+                return {
+                    valido: false,
+                    motivo: 'Ano escolar vazio (ex.: "6º ano do Ensino Fundamental" ou "1º ano do Ensino Médio").'
+                };
+            }
+
+            // 1. Correspondência direta (ignorando maiúsculas/acentos/símbolo º)
+            const norm = normalizarTexto(original);
+            let anoEncontrado = ANOS_ESCOLARES_OFICIAIS.find(
+                (oficial) => normalizarTexto(oficial) === norm
+            );
+
+            // 2. Correspondência flexível (ex.: "4 ano", "6º ano EF", "1º ano EM", "2 ano medio")
+            if (!anoEncontrado) {
+                const matchNumero = norm.match(/^([1-9])\s*(?:ano|serie)?\b/);
+                if (matchNumero) {
+                    const num = parseInt(matchNumero[1], 10);
+                    const indicaMedio = /\b(medio|em|e\.m)\b/.test(norm);
+                    const indicaFundamental = /\b(fundamental|ef|e\.f)\b/.test(norm);
+
+                    if (num >= 4 && num <= 9 && !indicaMedio) {
+                        anoEncontrado = `${num}º ano do Ensino Fundamental`;
+                    } else if (num >= 1 && num <= 3 && (indicaMedio || !indicaFundamental)) {
+                        anoEncontrado = `${num}º ano do Ensino Médio`;
+                    }
+                }
+            }
+
+            if (!anoEncontrado) {
+                return {
+                    valido: false,
+                    motivo: `Ano escolar inválido ("${original}"). Use valores como "4º ano do Ensino Fundamental" até "3º ano do Ensino Médio".`
+                };
+            }
+
+            const nivelCorrespondente = mapeamentoAtual[anoEncontrado] || MAPEAMENTO_PADRAO[anoEncontrado];
+
+            return {
+                valido: true,
+                anoEscolarPadronizado: anoEncontrado,
+                nivel: nivelCorrespondente
+            };
+        }
+
+        renderizarPainelMapeamento();
+
         supabaseClient.auth.getSession().then(({ data: { session } }) => {
             if (session) alternarTelas(true, session.user.email);
         });
@@ -99,7 +294,6 @@
             const cpf = valor.toString().replace(/\D/g, '');
             if (cpf.length !== 11) return false;
 
-            // Bloqueia sequências de dígitos repetidos (ex: 00000000000, 11111111111)
             if (/^(\d)\1{10}$/.test(cpf)) return false;
 
             let soma = 0;
@@ -192,15 +386,18 @@
             const dica = document.getElementById('dicaColunas');
             const btnModelo = document.getElementById('btnBaixarModelo');
             const avisoDoc = document.getElementById('avisoDocumento');
+            const painelMap = document.getElementById('painelMapeamentoNiveis');
 
             if (tipo === 'alunos') {
-                dica.textContent = 'Colunas: nome, data_nascimento, documento, rede, municipio, escola, nivel, turma, turno';
+                dica.textContent = 'Colunas: nome, data_nascimento, documento, rede, municipio, escola, ano_escolar, turma, turno';
                 btnModelo.innerHTML = '<span>📥 Baixar Planilha Modelo (Alunos .csv)</span>';
                 avisoDoc.classList.remove('hidden');
+                painelMap.classList.remove('hidden');
             } else {
                 dica.textContent = 'Colunas: nome, email';
                 btnModelo.innerHTML = '<span>📥 Baixar Planilha Modelo (Professores .csv)</span>';
                 avisoDoc.classList.add('hidden');
+                painelMap.classList.add('hidden');
             }
         }
 
@@ -210,8 +407,8 @@
             let nomeArquivo = '';
 
             if (tipo === 'alunos') {
-                const cabecalho = 'nome;data_nascimento;documento;rede;municipio;escola;nivel;turma;turno';
-                const linhaExemplo = 'João da Silva (Exemplo);15/05/2010;12345678909 (ou aluno@escola.edu.br se não tiver CPF);Estadual;Barra do Bugres;E. E. Exemplo;nivel_4,nivel_3,nivel_2,nivel_1;A;Matutino';
+                const cabecalho = 'nome;data_nascimento;documento;rede;municipio;escola;ano_escolar;turma;turno';
+                const linhaExemplo = 'João da Silva (Exemplo);15/05/2010;12345678909 (ou aluno@escola.edu.br se não tiver CPF);Estadual;Barra do Bugres;E. E. Exemplo;6º ano do Ensino Fundamental;A;Matutino';
                 conteudoCSV = `${cabecalho}\n${linhaExemplo}\n`;
                 nomeArquivo = 'modelo_importacao_alunos.csv';
             } else {
@@ -280,7 +477,7 @@
                     const colunasLidas = results.meta.fields || [];
                     
                     const colunasExigidas = tipo === 'alunos' 
-                        ? ['nome', 'data_nascimento', 'documento', 'rede', 'municipio', 'escola', 'nivel', 'turma', 'turno']
+                        ? ['nome', 'data_nascimento', 'documento', 'rede', 'municipio', 'escola', 'ano_escolar', 'turma', 'turno']
                         : ['nome', 'email'];
                     
                     const colunasFaltando = colunasExigidas.filter(col => !colunasLidas.includes(col));
@@ -298,7 +495,7 @@
 
                     for (let i = 0; i < dados.length; i++) {
                         const linha = dados[i];
-                        const numeroLinha = i + 2; // +1 do cabeçalho e +1 do índice 0
+                        const numeroLinha = i + 2;
 
                         try {
                             if (tipo === 'alunos') {
@@ -312,6 +509,11 @@
                                     throw new Error(validacaoDoc.motivo);
                                 }
 
+                                const validacaoAno = resolverAnoEscolarENivel(linha.ano_escolar);
+                                if (!validacaoAno.valido) {
+                                    throw new Error(validacaoAno.motivo);
+                                }
+
                                 const { error } = await supabaseClient.from('alunos_oficiais').insert({
                                     nome: nome,
                                     data_nascimento: formatarData(linha.data_nascimento),
@@ -319,7 +521,8 @@
                                     rede: linha.rede?.trim(),
                                     municipio: linha.municipio?.trim(),
                                     escola: linha.escola?.trim(),
-                                    nivel: linha.nivel?.trim(),
+                                    ano_escolar: validacaoAno.anoEscolarPadronizado,
+                                    nivel: validacaoAno.nivel,
                                     turma: linha.turma?.trim(),
                                     turno: linha.turno?.trim(),
                                     email_professor: null
